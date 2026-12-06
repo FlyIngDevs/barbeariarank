@@ -1,0 +1,9 @@
+{
+  "name": "BarberGame - Missões e Ranking",
+  "short_name": "BarberGame",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "description": "Missões diárias de marketing e ranking da equipe da barbearia."
+}

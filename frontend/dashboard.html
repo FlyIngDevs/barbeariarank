@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meu painel — BarberGame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <main id="loginPanel" class="max-w-sm mx-auto p-4 pt-16">
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div>
+        <h1 class="text-lg font-bold text-amber-400">Painel do Barbeiro</h1>
+        <p class="text-xs text-slate-400 mt-1">Entre com seu e-mail e senha.</p>
+      </div>
+      <form id="formLogin" class="space-y-3">
+        <div>
+          <label for="emailLogin" class="block text-xs text-slate-400 mb-1">E-mail</label>
+          <input id="emailLogin" type="email" autocomplete="username" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="senhaLogin" class="block text-xs text-slate-400 mb-1">Senha</label>
+          <input id="senhaLogin" type="password" autocomplete="current-password" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm py-2.5 rounded-xl">Entrar</button>
+      </form>
+      <p id="loginFeedback" class="hidden text-sm text-rose-300" role="alert"></p>
+      <a href="/" class="block text-center text-xs text-slate-400 hover:text-white">Voltar às missões</a>
+    </section>
+  </main>
+
+  <div id="dashboardPanel" class="hidden max-w-3xl mx-auto p-4 pb-20 space-y-4">
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold text-amber-400">Meu painel</h1>
+        <p id="nomeBarbeiro" class="text-sm text-white"></p>
+      </div>
+      <button id="botaoSair" type="button" class="bg-slate-800 hover:bg-slate-700 text-rose-300 text-xs font-semibold px-4 py-2 rounded-xl">Sair</button>
+    </header>
+
+    <div id="feedbackBox" class="hidden p-3 rounded-xl text-sm" role="status"></div>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Meus resultados</h2>
+        <p class="text-xs text-slate-400">Totais da semana e do mês atuais.</p>
+      </div>
+      <div class="grid md:grid-cols-2 gap-3">
+        <article class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
+          <h3 id="periodoSemana" class="text-xs font-semibold text-amber-300">Semana atual</h3>
+          <div id="metricasSemana" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </article>
+        <article class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
+          <h3 id="periodoMes" class="text-xs font-semibold text-amber-300">Mês atual</h3>
+          <div id="metricasMes" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Lançar totais do dia</h2>
+        <p class="text-xs text-slate-400">Um lançamento por dia; ao salvar novamente, os valores daquele dia são atualizados.</p>
+      </div>
+      <form id="formRegistro" class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label for="dataRegistro" class="block text-xs text-slate-400 mb-1">Data</label>
+          <input id="dataRegistro" type="date" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="clientesAtendidos" class="block text-xs text-slate-400 mb-1">Clientes atendidos</label>
+          <input id="clientesAtendidos" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="produtosVendidos" class="block text-xs text-slate-400 mb-1">Produtos vendidos (unidades)</label>
+          <input id="produtosVendidos" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="servicosExtras" class="block text-xs text-slate-400 mb-1">Serviços extras realizados</label>
+          <input id="servicosExtras" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="sm:col-span-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm py-2.5 rounded-xl">Salvar totais</button>
+      </form>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Ranking das campanhas</h2>
+        <p class="text-xs text-slate-400">Classificação por pontos de missões dentro das datas da campanha.</p>
+      </div>
+      <select id="campanhaSelect" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+      <div id="rankingCampanha" class="space-y-2"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <h2 class="font-bold text-sm text-amber-400">Alterar minha senha</h2>
+      <form id="formSenha" class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label for="senhaAtual" class="block text-xs text-slate-400 mb-1">Senha atual</label>
+          <input id="senhaAtual" type="password" autocomplete="current-password" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="novaSenha" class="block text-xs text-slate-400 mb-1">Nova senha (mínimo 8 caracteres)</label>
+          <input id="novaSenha" type="password" minlength="8" autocomplete="new-password" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="sm:col-span-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm py-2.5 rounded-xl">Alterar senha</button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = "";
+
+    function mostrarLoginErro(mensagem) {
+      const feedback = document.getElementById("loginFeedback");
+      feedback.textContent = mensagem;
+      feedback.classList.remove("hidden");
+    }
+
+    function mostrarFeedback(mensagem, sucesso = true) {
+      const feedback = document.getElementById("feedbackBox");
+      feedback.textContent = mensagem;
+      feedback.className = `p-3 rounded-xl text-sm ${
+        sucesso
+          ? "bg-emerald-950 border border-emerald-700 text-emerald-200"
+          : "bg-rose-950 border border-rose-700 text-rose-200"
+      }`;
+    }
+
+    function escaparHtml(valor) {
+      return String(valor ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function dataLocalISO() {
+      const agora = new Date();
+      const mes = String(agora.getMonth() + 1).padStart(2, "0");
+      const dia = String(agora.getDate()).padStart(2, "0");
+      return `${agora.getFullYear()}-${mes}-${dia}`;
+    }
+
+    function exibirMetricas(elementoId, metricas) {
+      const valores = [
+        ["Clientes", metricas.clientes_atendidos],
+        ["Produtos", metricas.produtos_vendidos],
+        ["Extras", metricas.servicos_extras],
+      ];
+      document.getElementById(elementoId).innerHTML = valores
+        .map(([titulo, valor]) => `
+          <div class="rounded-lg bg-slate-950/60 p-2 text-center">
+            <p class="text-lg font-bold text-white">${valor}</p>
+            <p class="text-[10px] text-slate-400">${titulo}</p>
+          </div>`)
+        .join("");
+    }
+
+    function abrirDashboard(nome) {
+      document.getElementById("loginPanel").classList.add("hidden");
+      document.getElementById("dashboardPanel").classList.remove("hidden");
+      document.getElementById("nomeBarbeiro").textContent = nome;
+      carregarDashboard();
+      carregarCampanhas();
+    }
+
+    async function verificarSessao() {
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/session`);
+        const data = await res.json();
+        if (!res.ok) {
+          mostrarLoginErro(data.detail || "Não foi possível verificar a sessão.");
+        } else if (data.autenticado) {
+          abrirDashboard(data.nome);
+        }
+      } catch (err) {
+        mostrarLoginErro("Erro ao conectar com o servidor.");
+      }
+    }
+
+    document.getElementById("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("emailLogin").value,
+            senha: document.getElementById("senhaLogin").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mostrarLoginErro(data.detail || "E-mail ou senha incorretos.");
+          return;
+        }
+        const session = await fetch(`${API_URL}/barbeiro/session`);
+        const sessionData = await session.json();
+        abrirDashboard(sessionData.nome);
+      } catch (err) {
+        mostrarLoginErro("Erro ao conectar com o servidor.");
+      }
+    });
+
+    document.getElementById("botaoSair").addEventListener("click", async () => {
+      await fetch(`${API_URL}/barbeiro/logout`, { method: "POST" });
+      document.getElementById("dashboardPanel").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+    });
+
+    async function carregarDashboard() {
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/dashboard`);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Não foi possível carregar o dashboard.");
+        }
+        document.getElementById("periodoSemana").textContent =
+          `Semana atual: ${data.periodos.semana.inicio} a ${data.periodos.semana.fim}`;
+        document.getElementById("periodoMes").textContent =
+          `Mês atual: ${data.periodos.mes.inicio} a ${data.periodos.mes.fim}`;
+        exibirMetricas("metricasSemana", data.metricas.semana);
+        exibirMetricas("metricasMes", data.metricas.mes);
+        if (!document.getElementById("dataRegistro").value) {
+          document.getElementById("dataRegistro").value = dataLocalISO();
+        }
+        await carregarRegistroBarbeiro();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao carregar o dashboard.", false);
+      }
+    }
+
+    async function carregarRegistroBarbeiro() {
+      const data = document.getElementById("dataRegistro").value;
+      if (!data) return;
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/registros?data_referencia=${encodeURIComponent(data)}`);
+        const registro = await res.json();
+        if (!res.ok) throw new Error(registro.detail || "Não foi possível carregar o registro.");
+        document.getElementById("clientesAtendidos").value = registro.clientes_atendidos;
+        document.getElementById("produtosVendidos").value = registro.produtos_vendidos;
+        document.getElementById("servicosExtras").value = registro.servicos_extras;
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao carregar o registro.", false);
+      }
+    }
+
+    document.getElementById("dataRegistro").addEventListener("change", carregarRegistroBarbeiro);
+
+    document.getElementById("formRegistro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        data_referencia: document.getElementById("dataRegistro").value,
+        clientes_atendidos: Number(document.getElementById("clientesAtendidos").value),
+        produtos_vendidos: Number(document.getElementById("produtosVendidos").value),
+        servicos_extras: Number(document.getElementById("servicosExtras").value),
+      };
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/registros`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível salvar os totais.");
+        mostrarFeedback(data.mensagem, true);
+        carregarDashboard();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao salvar os totais.", false);
+      }
+    });
+
+    document.getElementById("formSenha").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${API_URL}/barbeiro/alterar-senha`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            senha_atual: document.getElementById("senhaAtual").value,
+            nova_senha: document.getElementById("novaSenha").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível alterar a senha.");
+        mostrarFeedback(data.mensagem, true);
+        e.target.reset();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao alterar a senha.", false);
+      }
+    });
+
+    async function carregarCampanhas() {
+      const select = document.getElementById("campanhaSelect");
+      try {
+        const res = await fetch(`${API_URL}/campanhas`);
+        const campanhas = await res.json();
+        if (!res.ok) throw new Error(campanhas.detail || "Não foi possível carregar campanhas.");
+        select.innerHTML = campanhas
+          .map((campanha) => `<option value="${campanha.id}">${escaparHtml(campanha.nome)} (${campanha.data_inicio} a ${campanha.data_fim})</option>`)
+          .join("");
+        if (!campanhas.length) {
+          document.getElementById("rankingCampanha").textContent = "Nenhuma campanha criada.";
+          return;
+        }
+        await carregarRankingCampanha(select.value);
+      } catch (err) {
+        document.getElementById("rankingCampanha").textContent = err.message || "Erro ao carregar campanhas.";
+      }
+    }
+
+    document.getElementById("campanhaSelect").addEventListener("change", (e) => {
+      if (e.target.value) carregarRankingCampanha(e.target.value);
+    });
+
+    async function carregarRankingCampanha(campanhaId) {
+      try {
+        const res = await fetch(`${API_URL}/campanhas/${campanhaId}/ranking`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível carregar o ranking.");
+        document.getElementById("rankingCampanha").innerHTML = data.ranking
+          .map((barbeiro, indice) => `
+            <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
+              <div class="flex items-center gap-3">
+                <span class="text-sm font-bold text-amber-300">${indice + 1}º</span>
+                ${barbeiro.avatar_url ? `<img src="${barbeiro.avatar_url}" alt="" class="w-9 h-9 rounded-full object-cover" />` : ""}
+                <div><p class="text-sm font-semibold text-white">${escaparHtml(barbeiro.nome)}</p><p class="text-xs text-slate-400">${barbeiro.missoes_concluidas} missões</p></div>
+              </div>
+              <span class="font-bold text-amber-300">${barbeiro.pontos_totais} pts</span>
+            </div>`)
+          .join("") || "Nenhum barbeiro ativo.";
+      } catch (err) {
+        document.getElementById("rankingCampanha").textContent = err.message || "Erro ao carregar ranking.";
+      }
+    }
+
+    document.getElementById("dataRegistro").value = dataLocalISO();
+    verificarSessao();
+  </script>
+</body>
+</html>

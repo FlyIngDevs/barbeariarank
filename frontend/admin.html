@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Área do Gestor — BarberGame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <main id="loginPanel" class="max-w-sm mx-auto p-4 pt-16">
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div>
+        <h1 class="text-lg font-bold text-amber-400">Acesso do Gestor</h1>
+        <p class="text-xs text-slate-400 mt-1">Informe a senha para abrir o painel.</p>
+      </div>
+      <form id="formLogin" class="space-y-3">
+        <label for="senhaAdmin" class="block text-xs text-slate-400">Senha do gestor</label>
+        <input id="senhaAdmin" type="password" autocomplete="current-password" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm py-2.5 rounded-xl">
+          Entrar
+        </button>
+      </form>
+      <p id="loginFeedback" class="hidden text-sm text-rose-300" role="alert"></p>
+      <a href="/" class="block text-center text-xs text-slate-400 hover:text-white">Voltar</a>
+    </section>
+  </main>
+
+  <div id="adminPanel" class="hidden max-w-4xl mx-auto p-4 pb-20 space-y-6">
+    <!-- Cabeçalho -->
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg font-bold text-amber-400">Painel do Gestor</h1>
+        <p class="text-xs text-slate-400">Cadastro de barbeiros, novas missões e conferência de evidências</p>
+      </div>
+      <a href="/" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-4 py-2 rounded-xl">
+        Ver Tela do Barbeiro
+      </a>
+      <button id="botaoSair" type="button" class="bg-slate-800 hover:bg-slate-700 text-rose-300 text-xs font-semibold px-4 py-2 rounded-xl">
+        Sair
+      </button>
+    </header>
+
+    <!-- Feedback -->
+    <div id="feedbackBox" class="hidden p-3 rounded-xl text-sm"></div>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Logo da barbearia</h2>
+        <p class="text-xs text-slate-400">O logo substitui “BarberGame” no cabeçalho. Sem logo, o nome continua aparecendo.</p>
+      </div>
+      <form id="formLogo" class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1">
+          <label for="arquivoLogo" class="block text-xs text-slate-400 mb-1">Imagem JPEG ou PNG (até 5 MB)</label>
+          <input id="arquivoLogo" type="file" accept="image/jpeg,image/png" required class="w-full text-xs text-slate-300" />
+        </div>
+        <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs px-4 py-2.5 rounded-xl">
+          Salvar logo
+        </button>
+      </form>
+      <div class="flex items-center gap-3">
+        <img id="logoAtual" alt="Logo atual da barbearia" class="hidden max-h-14 max-w-48 object-contain bg-slate-800 rounded-lg p-2" />
+        <p id="statusLogo" class="text-xs text-slate-400">Nenhum logo enviado. O nome BarberGame será exibido.</p>
+      </div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Dashboard da equipe</h2>
+        <p class="text-xs text-slate-400">Selecione um barbeiro para ver os atendimentos, produtos e serviços extras da semana e do mês.</p>
+      </div>
+      <div>
+        <label for="barbeiroDashboardSelect" class="block text-xs text-slate-400 mb-1">Barbeiro</label>
+        <select id="barbeiroDashboardSelect" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+      </div>
+      <form id="formRegistroGestor" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2 items-end">
+        <div>
+          <label for="barbeiroRegistroSelect" class="block text-xs text-slate-400 mb-1">Barbeiro</label>
+          <select id="barbeiroRegistroSelect" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white"></select>
+        </div>
+        <div>
+          <label for="dataRegistroGestor" class="block text-xs text-slate-400 mb-1">Data</label>
+          <input id="dataRegistroGestor" type="date" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="clientesGestor" class="block text-xs text-slate-400 mb-1">Clientes atendidos</label>
+          <input id="clientesGestor" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="produtosGestor" class="block text-xs text-slate-400 mb-1">Produtos vendidos</label>
+          <input id="produtosGestor" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="extrasGestor" class="block text-xs text-slate-400 mb-1">Serviços extras</label>
+          <input id="extrasGestor" type="number" min="0" value="0" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="sm:col-span-2 lg:col-span-5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl">
+          Salvar totais do dia
+        </button>
+      </form>
+      <div id="dashboardGestor" class="grid md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div>
+        <h2 class="font-bold text-sm text-amber-400">Campanhas e ranking</h2>
+        <p class="text-xs text-slate-400">Cada campanha tem seu período e preserva os rankings anteriores.</p>
+      </div>
+      <form id="formCampanha" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end">
+        <div>
+          <label for="campanhaNome" class="block text-xs text-slate-400 mb-1">Nome</label>
+          <input id="campanhaNome" type="text" required maxlength="120" placeholder="Ex: Campanha de verão" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="campanhaInicio" class="block text-xs text-slate-400 mb-1">Data inicial</label>
+          <input id="campanhaInicio" type="date" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label for="campanhaFim" class="block text-xs text-slate-400 mb-1">Data final</label>
+          <input id="campanhaFim" type="date" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl">
+          Criar campanha
+        </button>
+      </form>
+      <div>
+        <label for="campanhaSelect" class="block text-xs text-slate-400 mb-1">Ver ranking da campanha</label>
+        <select id="campanhaSelect" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+      </div>
+      <div id="rankingCampanha" class="space-y-2"></div>
+    </section>
+
+    <!-- Grid de Cadastros -->
+    <div class="grid md:grid-cols-2 gap-4">
+      <!-- Cadastrar Barbeiro -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 id="tituloFormularioBarbeiro" class="font-bold text-sm text-amber-400">Cadastrar Novo Barbeiro</h2>
+        <form id="formBarbeiro" class="space-y-3">
+          <input type="hidden" id="barbeiroIdEdicao" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Nome completo / apelido</label>
+            <input type="text" id="barbeiroNome" required placeholder="Ex: Marcos Navalha" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">E-mail</label>
+            <input type="email" id="barbeiroEmail" required placeholder="marcos@barbearia.com" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label for="barbeiroSenha" class="block text-xs text-slate-400 mb-1">Senha inicial / nova senha</label>
+            <input type="password" id="barbeiroSenha" minlength="8" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <button id="botaoSalvarBarbeiro" type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl">
+            Salvar Barbeiro
+          </button>
+          <button id="botaoCancelarEdicaoBarbeiro" type="button" onclick="cancelarEdicaoBarbeiro()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2 rounded-xl">
+            Cancelar edição
+          </button>
+        </form>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-sm text-amber-400">Foto do Barbeiro</h2>
+        <form id="formFotoBarbeiro" class="space-y-3">
+          <div>
+            <label for="fotoBarbeiroSelect" class="block text-xs text-slate-400 mb-1">Barbeiro</label>
+            <select id="fotoBarbeiroSelect" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div>
+            <label for="fotoBarbeiroArquivo" class="block text-xs text-slate-400 mb-1">Foto (JPEG ou PNG, até 5 MB)</label>
+            <input id="fotoBarbeiroArquivo" type="file" accept="image/jpeg,image/png" required class="w-full text-xs text-slate-300" />
+          </div>
+          <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl">
+            Salvar Foto
+          </button>
+        </form>
+      </section>
+
+      <!-- Criar Missão -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-sm text-amber-400">Criar Nova Missão</h2>
+        <form id="formMissao" class="space-y-3">
+          <input type="hidden" id="missaoIdEdicao" />
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Título da missão</label>
+            <input type="text" id="missaoTitulo" required placeholder="Ex: Gravar antes e depois" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Descrição</label>
+            <input type="text" id="missaoDescricao" placeholder="Ex: Registrar transformação do corte com boa iluminação" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Momento</label>
+              <select id="missaoCategoria" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-xs text-white">
+                <option value="sem_cliente">Sem Cliente</option>
+                <option value="com_cliente">Com Cliente</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Pontos</label>
+              <input type="number" id="missaoPontos" min="1" value="10" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Limite/dia</label>
+              <input type="number" id="missaoLimite" min="1" value="2" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label for="missaoExigeEvidencia" class="block text-xs text-slate-400 mb-1">Exige evidência?</label>
+            <select id="missaoExigeEvidencia" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-xs text-white">
+              <option value="1">Sim</option>
+              <option value="0">Não</option>
+            </select>
+          </div>
+          <button id="botaoSalvarMissao" type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl">
+            Criar Missão
+          </button>
+          <button id="botaoCancelarEdicao" type="button" onclick="cancelarEdicaoMissao()" class="hidden w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2 rounded-xl">
+            Cancelar edição
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-amber-400">Barbeiros cadastrados</h2>
+        <button onclick="carregarBarbeiros()" class="text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">
+          Atualizar lista
+        </button>
+      </div>
+      <div id="listaBarbeiros" class="space-y-2"></div>
+    </section>
+
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-amber-400">Missões cadastradas</h2>
+        <button onclick="carregarMissoesAdmin()" class="text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">
+          Atualizar lista
+        </button>
+      </div>
+      <div id="listaMissoes" class="space-y-3"></div>
+    </section>
+
+    <!-- Evidências / Conclusões Recentes -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-amber-400">Últimas Missões Concluídas</h2>
+        <button onclick="carregarConcluidos()" class="text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">
+          Atualizar
+        </button>
+      </div>
+      <div id="listaConcluidos" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = "";
+    let missoesAdmin = [];
+    let barbeirosAdmin = [];
+
+    function abrirPainel() {
+      document.getElementById("loginPanel").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+      carregarBarbeiros();
+      carregarMissoesAdmin();
+      carregarConcluidos();
+      carregarDashboardGestor();
+      carregarCampanhas();
+      carregarLogoAtual();
+    }
+
+    function mostrarErroLogin(mensagem) {
+      const feedback = document.getElementById("loginFeedback");
+      feedback.textContent = mensagem;
+      feedback.classList.remove("hidden");
+    }
+
+    async function verificarSessao() {
+      try {
+        const res = await fetch(`${API_URL}/admin/session`);
+        const data = await res.json();
+        if (!res.ok) {
+          mostrarErroLogin(data.detail || "Não foi possível verificar o acesso do gestor.");
+        } else if (data.autenticado) {
+          abrirPainel();
+        }
+      } catch (err) {
+        mostrarErroLogin("Erro ao conectar com o servidor.");
+      }
+    }
+
+    document.getElementById("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const senha = document.getElementById("senhaAdmin").value;
+      const feedback = document.getElementById("loginFeedback");
+      feedback.classList.add("hidden");
+
+      try {
+        const res = await fetch(`${API_URL}/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ senha }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mostrarErroLogin(data.detail || "Não foi possível entrar.");
+          return;
+        }
+        document.getElementById("formLogin").reset();
+        abrirPainel();
+      } catch (err) {
+        mostrarErroLogin("Erro ao conectar com o servidor.");
+      }
+    });
+
+    document.getElementById("botaoSair").addEventListener("click", async () => {
+      await fetch(`${API_URL}/admin/logout`, { method: "POST" });
+      document.getElementById("adminPanel").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+    });
+
+    function mostrarFeedback(msg, sucesso = true) {
+      const box = document.getElementById("feedbackBox");
+      box.className = `p-3 rounded-xl text-sm ${
+        sucesso
+          ? "bg-emerald-950 border border-emerald-700 text-emerald-200"
+          : "bg-rose-950 border border-rose-700 text-rose-200"
+      }`;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    document.getElementById("formLogo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const arquivo = document.getElementById("arquivoLogo").files[0];
+      if (!arquivo) return;
+
+      const formData = new FormData();
+      formData.append("logo", arquivo);
+      try {
+        const res = await fetch(`${API_URL}/admin/logo`, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível salvar o logo.");
+        mostrarFeedback(data.mensagem, true);
+        e.target.reset();
+        carregarLogoAtual();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao enviar o logo.", false);
+      }
+    });
+
+    async function carregarLogoAtual() {
+      const imagem = document.getElementById("logoAtual");
+      const status = document.getElementById("statusLogo");
+      try {
+        const res = await fetch(`${API_URL}/configuracao/logo`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível carregar o logo.");
+        if (!data.logo_url) {
+          imagem.classList.add("hidden");
+          status.textContent = "Nenhum logo enviado. O nome BarberGame será exibido.";
+          return;
+        }
+        imagem.onload = () => {
+          imagem.classList.remove("hidden");
+          status.textContent = "Logo atual da barbearia.";
+        };
+        imagem.onerror = () => {
+          imagem.classList.add("hidden");
+          status.textContent = "Não foi possível exibir o logo atual.";
+        };
+        imagem.src = data.logo_url;
+      } catch (err) {
+        status.textContent = err.message || "Erro ao carregar o logo.";
+      }
+    }
+
+    function dataLocalISO() {
+      const agora = new Date();
+      const mes = String(agora.getMonth() + 1).padStart(2, "0");
+      const dia = String(agora.getDate()).padStart(2, "0");
+      return `${agora.getFullYear()}-${mes}-${dia}`;
+    }
+
+    document.getElementById("dataRegistroGestor").value = dataLocalISO();
+    document.getElementById("campanhaInicio").value = dataLocalISO();
+    document.getElementById("campanhaFim").value = dataLocalISO();
+    document.getElementById("barbeiroRegistroSelect").addEventListener("change", carregarRegistroGestor);
+    document.getElementById("dataRegistroGestor").addEventListener("change", carregarRegistroGestor);
+    document.getElementById("barbeiroDashboardSelect").addEventListener("change", carregarDashboardGestor);
+
+    async function carregarRegistroGestor() {
+      const barbeiroId = document.getElementById("barbeiroRegistroSelect").value;
+      const data = document.getElementById("dataRegistroGestor").value;
+      if (!barbeiroId || !data) return;
+
+      try {
+        const res = await fetch(
+          `${API_URL}/admin/registros?barbeiro_id=${encodeURIComponent(barbeiroId)}&data_referencia=${encodeURIComponent(data)}`
+        );
+        const registro = await res.json();
+        if (!res.ok) throw new Error(registro.detail || "Não foi possível carregar o registro.");
+        document.getElementById("clientesGestor").value = registro.clientes_atendidos;
+        document.getElementById("produtosGestor").value = registro.produtos_vendidos;
+        document.getElementById("extrasGestor").value = registro.servicos_extras;
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao carregar o registro.", false);
+      }
+    }
+
+    document.getElementById("formRegistroGestor").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        barbeiro_id: Number(document.getElementById("barbeiroRegistroSelect").value),
+        data_referencia: document.getElementById("dataRegistroGestor").value,
+        clientes_atendidos: Number(document.getElementById("clientesGestor").value),
+        produtos_vendidos: Number(document.getElementById("produtosGestor").value),
+        servicos_extras: Number(document.getElementById("extrasGestor").value),
+      };
+
+      try {
+        const res = await fetch(`${API_URL}/admin/registros`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Não foi possível salvar os totais.");
+        }
+        mostrarFeedback(data.mensagem, true);
+        carregarDashboardGestor();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao salvar os totais.", false);
+      }
+    });
+
+    document.getElementById("formCampanha").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        nome: document.getElementById("campanhaNome").value,
+        data_inicio: document.getElementById("campanhaInicio").value,
+        data_fim: document.getElementById("campanhaFim").value,
+      };
+
+      try {
+        const res = await fetch(`${API_URL}/admin/campanhas`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Não foi possível criar a campanha.");
+        }
+        mostrarFeedback(data.mensagem, true);
+        e.target.reset();
+        document.getElementById("campanhaInicio").value = dataLocalISO();
+        document.getElementById("campanhaFim").value = dataLocalISO();
+        await carregarCampanhas(data.id);
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao criar campanha.", false);
+      }
+    });
+
+    document.getElementById("campanhaSelect").addEventListener("change", (e) => {
+      if (e.target.value) carregarRankingCampanha(e.target.value);
+    });
+
+    async function carregarDashboardGestor() {
+      const container = document.getElementById("dashboardGestor");
+      const select = document.getElementById("barbeiroDashboardSelect");
+      const barbeiroSelecionado = select.value;
+      try {
+        const res = await fetch(`${API_URL}/admin/dashboard`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível carregar o dashboard.");
+
+        select.innerHTML = data.barbeiros
+          .map((barbeiro) => `<option value="${barbeiro.id}">${escaparHtml(barbeiro.nome)}</option>`)
+          .join("");
+        if (!data.barbeiros.length) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Nenhum barbeiro ativo.</p>`;
+          return;
+        }
+        select.value = data.barbeiros.some((barbeiro) => String(barbeiro.id) === barbeiroSelecionado)
+          ? barbeiroSelecionado
+          : String(data.barbeiros[0].id);
+        const barbeiroAtual = data.barbeiros.find(
+          (barbeiro) => String(barbeiro.id) === select.value
+        );
+
+        const resumo = (metricas) => `
+          <div class="grid grid-cols-3 gap-2 mt-2 text-center">
+            <div class="rounded-lg bg-slate-950/60 p-2"><p class="text-lg font-bold text-white">${metricas.clientes_atendidos}</p><p class="text-[10px] text-slate-400">Clientes</p></div>
+            <div class="rounded-lg bg-slate-950/60 p-2"><p class="text-lg font-bold text-white">${metricas.produtos_vendidos}</p><p class="text-[10px] text-slate-400">Produtos</p></div>
+            <div class="rounded-lg bg-slate-950/60 p-2"><p class="text-lg font-bold text-white">${metricas.servicos_extras}</p><p class="text-[10px] text-slate-400">Extras</p></div>
+          </div>`;
+
+        container.innerHTML = `
+              <article class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
+                <h3 class="font-semibold text-sm text-white">${escaparHtml(barbeiroAtual.nome)}</h3>
+                <p class="text-[11px] text-amber-300 mt-2">Semana atual (${data.periodos.semana.inicio} a ${data.periodos.semana.fim})</p>
+                ${resumo(barbeiroAtual.metricas.semana)}
+                <p class="text-[11px] text-amber-300 mt-3">Mês atual (${data.periodos.mes.inicio} a ${data.periodos.mes.fim})</p>
+                ${resumo(barbeiroAtual.metricas.mes)}
+              </article>
+            `;
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar o dashboard.";
+      }
+    }
+
+    async function carregarCampanhas(campanhaSelecionada) {
+      const select = document.getElementById("campanhaSelect");
+      const container = document.getElementById("rankingCampanha");
+      try {
+        const res = await fetch(`${API_URL}/campanhas`);
+        const campanhas = await res.json();
+        if (!res.ok) throw new Error(campanhas.detail || "Não foi possível carregar campanhas.");
+        select.innerHTML = campanhas
+          .map((campanha) => `<option value="${campanha.id}">${escaparHtml(campanha.nome)} (${campanha.data_inicio} a ${campanha.data_fim})</option>`)
+          .join("");
+        if (!campanhas.length) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma campanha criada.</p>`;
+          return;
+        }
+        select.value = String(campanhaSelecionada || campanhas[0].id);
+        await carregarRankingCampanha(select.value);
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar campanhas.";
+      }
+    }
+
+    async function carregarRankingCampanha(campanhaId) {
+      const container = document.getElementById("rankingCampanha");
+      try {
+        const res = await fetch(`${API_URL}/campanhas/${campanhaId}/ranking`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível carregar o ranking.");
+        const linhas = data.ranking.map(
+          (barbeiro, indice) => `
+            <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
+              <div class="flex items-center gap-3">
+                <span class="text-sm font-bold text-amber-300">${indice + 1}º</span>
+                ${barbeiro.avatar_url ? `<img src="${barbeiro.avatar_url}" alt="" class="w-9 h-9 rounded-full object-cover" />` : ""}
+                <div><p class="text-sm font-semibold text-white">${escaparHtml(barbeiro.nome)}</p><p class="text-xs text-slate-400">${barbeiro.missoes_concluidas} missões</p></div>
+              </div>
+              <span class="font-bold text-amber-300">${barbeiro.pontos_totais} pts</span>
+            </div>`
+        );
+        container.innerHTML = linhas.join("") || `<p class="text-xs text-slate-400">Nenhum barbeiro ativo.</p>`;
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar o ranking.";
+      }
+    }
+
+    document.getElementById("formBarbeiro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const barbeiroId = document.getElementById("barbeiroIdEdicao").value;
+      const nome = document.getElementById("barbeiroNome").value;
+      const email = document.getElementById("barbeiroEmail").value;
+      const senha = document.getElementById("barbeiroSenha").value;
+
+      const res = await fetch(
+        barbeiroId ? `${API_URL}/admin/barbeiros/${barbeiroId}` : `${API_URL}/admin/barbeiros`,
+        {
+          method: barbeiroId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome, email, senha }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        mostrarFeedback(data.detail || "Erro ao salvar barbeiro.", false);
+        return;
+      }
+      mostrarFeedback(data.mensagem, true);
+      cancelarEdicaoBarbeiro();
+      carregarBarbeiros();
+    });
+
+    document.getElementById("formFotoBarbeiro").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const barbeiroId = document.getElementById("fotoBarbeiroSelect").value;
+      const foto = document.getElementById("fotoBarbeiroArquivo").files[0];
+      if (!foto) return;
+
+      const formData = new FormData();
+      formData.append("foto", foto);
+      const res = await fetch(`${API_URL}/usuarios/${barbeiroId}/avatar`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        mostrarFeedback(data.detail || "Erro ao enviar a foto.", false);
+        return;
+      }
+      mostrarFeedback(data.mensagem, true);
+      e.target.reset();
+    });
+
+    document.getElementById("formMissao").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const missaoId = document.getElementById("missaoIdEdicao").value;
+      const payload = {
+        titulo: document.getElementById("missaoTitulo").value,
+        descricao: document.getElementById("missaoDescricao").value,
+        categoria: document.getElementById("missaoCategoria").value,
+        pontos: Number(document.getElementById("missaoPontos").value),
+        limite_diario: Number(document.getElementById("missaoLimite").value),
+        exige_evidencia: Number(document.getElementById("missaoExigeEvidencia").value),
+      };
+
+      const res = await fetch(
+        missaoId ? `${API_URL}/admin/missoes/${missaoId}` : `${API_URL}/admin/missoes`,
+        {
+        method: missaoId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        mostrarFeedback(data.detail || "Erro ao salvar missão.", false);
+        return;
+      }
+      mostrarFeedback(data.mensagem, true);
+      e.target.reset();
+      cancelarEdicaoMissao();
+      carregarMissoesAdmin();
+    });
+
+    function escaparHtml(valor) {
+      return String(valor ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function carregarMissoesAdmin() {
+      const container = document.getElementById("listaMissoes");
+      container.innerHTML = `<p class="text-xs text-slate-400">Carregando missões...</p>`;
+
+      try {
+        const res = await fetch(`${API_URL}/admin/missoes`);
+        const missoes = await res.json();
+        if (!res.ok) {
+          throw new Error(missoes.detail || "Não foi possível carregar as missões.");
+        }
+
+        missoesAdmin = missoes;
+        if (!missoes.length) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma missão ativa cadastrada.</p>`;
+          return;
+        }
+
+        container.innerHTML = missoes
+          .map(
+            (missao) => `
+              <article class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p class="font-semibold text-sm text-white">${escaparHtml(missao.titulo)}</p>
+                  <p class="text-xs text-slate-400">${escaparHtml(missao.categoria)} · ${missao.pontos} pontos · limite ${missao.limite_diario}/dia</p>
+                  <p class="text-xs text-slate-400">${escaparHtml(missao.descricao || "")}</p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                  <button type="button" onclick="editarMissao(${missao.id})" class="text-xs font-semibold bg-slate-900 hover:bg-slate-950 text-amber-400 px-3 py-2 rounded-lg">
+                    Editar
+                  </button>
+                  <button type="button" onclick="excluirMissao(${missao.id})" class="text-xs font-semibold bg-rose-950 hover:bg-rose-900 text-rose-200 px-3 py-2 rounded-lg">
+                    Excluir
+                  </button>
+                </div>
+              </article>
+            `
+          )
+          .join("");
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar as missões.";
+      }
+    }
+
+    function editarMissao(missaoId) {
+      const missao = missoesAdmin.find((item) => item.id === missaoId);
+      if (!missao) return;
+
+      document.getElementById("missaoIdEdicao").value = missao.id;
+      document.getElementById("missaoTitulo").value = missao.titulo;
+      document.getElementById("missaoDescricao").value = missao.descricao || "";
+      document.getElementById("missaoCategoria").value = missao.categoria;
+      document.getElementById("missaoPontos").value = missao.pontos;
+      document.getElementById("missaoLimite").value = missao.limite_diario;
+      document.getElementById("missaoExigeEvidencia").value = missao.exige_evidencia;
+      document.getElementById("botaoSalvarMissao").textContent = "Atualizar Missão";
+      document.getElementById("botaoCancelarEdicao").classList.remove("hidden");
+      document.getElementById("formMissao").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function cancelarEdicaoMissao() {
+      document.getElementById("formMissao").reset();
+      document.getElementById("missaoIdEdicao").value = "";
+      document.getElementById("botaoSalvarMissao").textContent = "Criar Missão";
+      document.getElementById("botaoCancelarEdicao").classList.add("hidden");
+    }
+
+    async function excluirMissao(missaoId) {
+      if (!confirm("Excluir esta missão? O histórico de conclusões será preservado.")) return;
+
+      try {
+        const res = await fetch(`${API_URL}/admin/missoes/${missaoId}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Não foi possível excluir a missão.");
+        }
+
+        if (document.getElementById("missaoIdEdicao").value === String(missaoId)) {
+          document.getElementById("formMissao").reset();
+          cancelarEdicaoMissao();
+        }
+        mostrarFeedback(data.mensagem, true);
+        carregarMissoesAdmin();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao excluir missão.", false);
+      }
+    }
+
+    async function carregarConcluidos() {
+      const container = document.getElementById("listaConcluidos");
+      container.innerHTML = `<p class="text-xs text-slate-400">Carregando registros...</p>`;
+
+      const res = await fetch(`${API_URL}/admin/concluidos`);
+      const itens = await res.json();
+
+      if (!itens.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma missão concluída até o momento.</p>`;
+        return;
+      }
+
+      container.innerHTML = itens
+        .map(
+          (item) => `
+          <div class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-sm text-white">${item.barbeiro_nome}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">+${item.pontos_ganhos} pts</span>
+                <span class="text-[11px] text-slate-400">${item.data_referencia}</span>
+              </div>
+              <p class="text-xs text-slate-200">${item.missao_titulo} <span class="text-slate-400">(${item.categoria})</span></p>
+              ${item.observacao ? `<p class="text-xs text-slate-400">Obs: ${item.observacao}</p>` : ""}
+            </div>
+            ${
+              item.foto_evidencia_url
+                ? `<a href="${item.foto_evidencia_url}" target="_blank" class="text-xs font-semibold bg-slate-900 hover:bg-slate-950 text-amber-400 border border-slate-700 px-3 py-2 rounded-lg text-center shrink-0">Ver Evidência</a>`
+                : `<span class="text-xs text-slate-500">Sem foto</span>`
+            }
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    async function carregarBarbeiros() {
+      const select = document.getElementById("fotoBarbeiroSelect");
+      const registroSelect = document.getElementById("barbeiroRegistroSelect");
+      const container = document.getElementById("listaBarbeiros");
+
+      try {
+        const res = await fetch(`${API_URL}/admin/barbeiros`);
+        const barbeiros = await res.json();
+        if (!res.ok) {
+          throw new Error(barbeiros.detail || "Não foi possível carregar os barbeiros.");
+        }
+
+        const opcoes = barbeiros
+          .map((barbeiro) => `<option value="${barbeiro.id}">${escaparHtml(barbeiro.nome)}</option>`)
+          .join("");
+        select.innerHTML = opcoes;
+        registroSelect.innerHTML = opcoes;
+        barbeirosAdmin = barbeiros;
+
+        if (!barbeiros.length) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Nenhum barbeiro ativo cadastrado.</p>`;
+          return;
+        }
+        carregarRegistroGestor();
+
+        container.innerHTML = barbeiros
+          .map(
+            (barbeiro) => `
+              <div class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div>
+                  <p class="font-semibold text-sm text-white">${escaparHtml(barbeiro.nome)}</p>
+                  <p class="text-xs text-slate-400">${escaparHtml(barbeiro.email)}</p>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="editarBarbeiro(${barbeiro.id})" aria-label="Editar barbeiro" title="Editar barbeiro" class="text-amber-300 hover:bg-amber-950 p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                  <button type="button" onclick="excluirBarbeiro(${barbeiro.id})" aria-label="Excluir barbeiro" title="Excluir barbeiro" class="text-rose-300 hover:bg-rose-950 p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 11v6m4-6v6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `
+          )
+          .join("");
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar os barbeiros.";
+      }
+    }
+
+    function editarBarbeiro(barbeiroId) {
+      const barbeiro = barbeirosAdmin.find((item) => item.id === barbeiroId);
+      if (!barbeiro) return;
+
+      document.getElementById("barbeiroIdEdicao").value = barbeiro.id;
+      document.getElementById("barbeiroNome").value = barbeiro.nome;
+      document.getElementById("barbeiroEmail").value = barbeiro.email;
+      document.getElementById("barbeiroSenha").value = "";
+      document.getElementById("barbeiroSenha").required = false;
+      document.getElementById("barbeiroSenha").placeholder = "Deixe vazio para manter a senha atual";
+      document.getElementById("tituloFormularioBarbeiro").textContent = "Editar Barbeiro";
+      document.getElementById("botaoSalvarBarbeiro").textContent = "Atualizar Barbeiro";
+      document.getElementById("botaoCancelarEdicaoBarbeiro").classList.remove("hidden");
+      document.getElementById("formBarbeiro").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function cancelarEdicaoBarbeiro() {
+      document.getElementById("formBarbeiro").reset();
+      document.getElementById("barbeiroIdEdicao").value = "";
+      document.getElementById("barbeiroSenha").required = true;
+      document.getElementById("barbeiroSenha").placeholder = "Mínimo de 8 caracteres";
+      document.getElementById("tituloFormularioBarbeiro").textContent = "Cadastrar Novo Barbeiro";
+      document.getElementById("botaoSalvarBarbeiro").textContent = "Salvar Barbeiro";
+      document.getElementById("botaoCancelarEdicaoBarbeiro").classList.add("hidden");
+    }
+
+    async function excluirBarbeiro(barbeiroId) {
+      if (!confirm("Excluir este barbeiro? O histórico de missões será preservado.")) return;
+
+      try {
+        const res = await fetch(`${API_URL}/admin/barbeiros/${barbeiroId}`, {
+          method: "DELETE",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Não foi possível excluir o barbeiro.");
+        }
+
+        mostrarFeedback(data.mensagem, true);
+        carregarBarbeiros();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao excluir barbeiro.", false);
+      }
+    }
+
+    verificarSessao();
+  </script>
+</body>
+</html>
