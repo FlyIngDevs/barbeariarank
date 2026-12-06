@@ -546,7 +546,7 @@
             <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
               <div class="flex items-center gap-3">
                 <span class="text-sm font-bold text-amber-300">${indice + 1}º</span>
-                ${barbeiro.avatar_url ? `<img src="${barbeiro.avatar_url}" alt="" class="w-9 h-9 rounded-full object-cover" />` : ""}
+                ${barbeiro.avatar_url ? `<img src="${escaparHtml(barbeiro.avatar_url)}" alt="" class="w-9 h-9 rounded-full object-cover" />` : ""}
                 <div><p class="text-sm font-semibold text-white">${escaparHtml(barbeiro.nome)}</p><p class="text-xs text-slate-400">${barbeiro.missoes_concluidas} missões</p></div>
               </div>
               <span class="font-bold text-amber-300">${barbeiro.pontos_totais} pts</span>
@@ -735,36 +735,73 @@
       const container = document.getElementById("listaConcluidos");
       container.innerHTML = `<p class="text-xs text-slate-400">Carregando registros...</p>`;
 
-      const res = await fetch(`${API_URL}/admin/concluidos`);
-      const itens = await res.json();
+      try {
+        const res = await fetch(`${API_URL}/admin/concluidos`);
+        const itens = await res.json();
+        if (!res.ok) throw new Error(itens.detail || "Não foi possível carregar os registros.");
+        if (!itens.length) {
+          container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma missão concluída até o momento.</p>`;
+          return;
+        }
 
-      if (!itens.length) {
-        container.innerHTML = `<p class="text-xs text-slate-400">Nenhuma missão concluída até o momento.</p>`;
-        return;
-      }
-
-      container.innerHTML = itens
-        .map(
-          (item) => `
-          <div class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <span class="font-semibold text-sm text-white">${item.barbeiro_nome}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">+${item.pontos_ganhos} pts</span>
-                <span class="text-[11px] text-slate-400">${item.data_referencia}</span>
+        container.innerHTML = itens
+          .map((item) => {
+            const estado = {
+              pendente: "Aguardando aprovação",
+              aprovado: "Aprovada",
+              recusado: "Recusada",
+            }[item.status] || "Indefinido";
+            return `
+              <div class="bg-slate-800/70 border border-slate-700/70 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-sm text-white">${escaparHtml(item.barbeiro_nome)}</span>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">+${item.pontos_ganhos} pts</span>
+                    <span class="text-[11px] text-slate-400">${escaparHtml(item.data_referencia)}</span>
+                    <span class="text-[11px] text-slate-300">${estado}</span>
+                  </div>
+                  <p class="text-xs text-slate-200">${escaparHtml(item.missao_titulo)} <span class="text-slate-400">(${escaparHtml(item.categoria)})</span></p>
+                  ${item.observacao ? `<p class="text-xs text-slate-400">Obs: ${escaparHtml(item.observacao)}</p>` : ""}
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                  ${
+                    item.foto_evidencia_url
+                      ? `<a href="${escaparHtml(item.foto_evidencia_url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold bg-slate-900 hover:bg-slate-950 text-amber-400 border border-slate-700 px-3 py-2 rounded-lg text-center">Ver evidência</a>`
+                      : `<span class="text-xs text-slate-500">Sem foto</span>`
+                  }
+                  ${
+                    item.status === "pendente"
+                      ? `<button type="button" onclick="revisarConclusao(${item.id}, 'aprovado')" class="text-xs font-semibold bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-2 rounded-lg">Aprovar</button>
+                         <button type="button" onclick="revisarConclusao(${item.id}, 'recusado')" class="text-xs font-semibold bg-rose-950 hover:bg-rose-900 text-rose-100 px-3 py-2 rounded-lg">Recusar</button>`
+                      : ""
+                  }
+                </div>
               </div>
-              <p class="text-xs text-slate-200">${item.missao_titulo} <span class="text-slate-400">(${item.categoria})</span></p>
-              ${item.observacao ? `<p class="text-xs text-slate-400">Obs: ${item.observacao}</p>` : ""}
-            </div>
-            ${
-              item.foto_evidencia_url
-                ? `<a href="${item.foto_evidencia_url}" target="_blank" class="text-xs font-semibold bg-slate-900 hover:bg-slate-950 text-amber-400 border border-slate-700 px-3 py-2 rounded-lg text-center shrink-0">Ver Evidência</a>`
-                : `<span class="text-xs text-slate-500">Sem foto</span>`
-            }
-          </div>
-        `
-        )
-        .join("");
+            `;
+          })
+          .join("");
+      } catch (err) {
+        container.textContent = err.message || "Erro ao carregar os registros.";
+      }
+    }
+
+    async function revisarConclusao(id, status) {
+      const acao = status === "aprovado" ? "aprovar" : "recusar";
+      if (!confirm(`Deseja ${acao} esta missão?`)) return;
+
+      try {
+        const res = await fetch(`${API_URL}/admin/concluidos/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Não foi possível revisar a missão.");
+        mostrarFeedback(data.mensagem, true);
+        carregarConcluidos();
+      } catch (err) {
+        mostrarFeedback(err.message || "Erro ao revisar a missão.", false);
+      }
     }
 
     async function carregarBarbeiros() {

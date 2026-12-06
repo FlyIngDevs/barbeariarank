@@ -3,13 +3,15 @@ import sqlite3
 import hashlib
 import hmac
 import secrets
+import shutil
 import time
 from datetime import date, timedelta
-from typing import List, Optional
+from pathlib import Path
+from typing import Optional
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse
 
 app = FastAPI(title="Barbearia Gamificada API")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
@@ -17,18 +19,15 @@ ADMIN_SESSION_SECRET = os.getenv("ADMIN_SESSION_SECRET", "")
 ADMIN_SESSION_COOKIE = "barbearia_admin"
 BARBER_SESSION_COOKIE = "barbearia_barbeiro"
 ADMIN_SESSION_DURATION = 8 * 60 * 60
-
-# Libera acessos de aplicações web/mobile (CORS)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-DB_PATH = os.path.join("database", "barbearia.db")
-UPLOAD_DIR = "uploads"
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv("DATABASE_PATH") or BASE_DIR / "database" / "barbearia.db")
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or BASE_DIR / "uploads")
+PUBLIC_UPLOAD_DIR = UPLOAD_DIR / "public"
+PRIVATE_EVIDENCE_DIR = UPLOAD_DIR / "evidence"
+FRONTEND_DIR = BASE_DIR / "frontend"
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes")
+if os.name != "nt" and os.getenv("TZ"):
+    time.tzset()
 AVATAR_MAX_BYTES = 5 * 1024 * 1024
 AVATAR_SIGNATURES = {
     "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9")),
@@ -39,19 +38,20 @@ AVATAR_SIGNATURES = {
     ),
 }
 
-# Cria a pasta de uploads caso não exista e expõe via HTTP
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
-
-from fastapi.responses import FileResponse
+PUBLIC_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+PRIVATE_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(PUBLIC_UPLOAD_DIR)), name="uploads")
 
 @app.get("/")
 def home():
-    return FileResponse(os.path.join("frontend", "index.html"))
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
+    conn.execute("PRAGMA synchronous = FULL")
     return conn
 
 
@@ -108,6 +108,10 @@ class NovaCampanha(BaseModel):
     nome: str
     data_inicio: date
     data_fim: date
+
+
+class RevisaoConclusao(BaseModel):
+    status: str
 
 
 def hash_senha_barbeiro(senha: str) -> str:
@@ -238,7 +242,7 @@ def login_admin(dados: LoginAdmin, request: Request, response: Response):
         value=f"{expiracao_texto}.{assinatura}",
         max_age=ADMIN_SESSION_DURATION,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=COOKIE_SECURE,
         samesite="strict",
         path="/",
     )
@@ -260,7 +264,7 @@ def logout_admin(request: Request, response: Response):
     response.delete_cookie(
         key=ADMIN_SESSION_COOKIE,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=COOKIE_SECURE,
         samesite="strict",
         path="/",
     )
@@ -304,7 +308,7 @@ def login_barbeiro(dados: LoginBarbeiro, request: Request, response: Response):
         value=f"{barbeiro_id_texto}.{expiracao_texto}.{assinatura}",
         max_age=ADMIN_SESSION_DURATION,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=COOKIE_SECURE,
         samesite="strict",
         path="/",
     )
@@ -340,7 +344,7 @@ def logout_barbeiro(request: Request, response: Response):
     response.delete_cookie(
         key=BARBER_SESSION_COOKIE,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=COOKIE_SECURE,
         samesite="strict",
         path="/",
     )
@@ -349,24 +353,78 @@ def logout_barbeiro(request: Request, response: Response):
 
 @app.get("/barbeiro")
 def pagina_barbeiro():
-    return FileResponse(os.path.join("frontend", "dashboard.html"))
+    return FileResponse(FRONTEND_DIR / "dashboard.html")
 
 
 def inicializar_banco_se_necessario():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     banco_novo = not os.path.exists(DB_PATH)
     conn = sqlite3.connect(DB_PATH)
-    with open(os.path.join("database", "schema.sql"), "r", encoding="utf-8") as f:
+    conn.execute("PRAGMA foreign_keys = ON")
+    with open(BASE_DIR / "database" / "schema.sql", "r", encoding="utf-8") as f:
         conn.executescript(f.read())
     if banco_novo:
-        seed_file = os.path.join("database", "seed.sql")
+        seed_file = BASE_DIR / "database" / "seed.sql"
         if os.path.exists(seed_file):
             with open(seed_file, "r", encoding="utf-8") as f:
                 conn.executescript(f.read())
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = FULL")
     conn.commit()
     conn.close()
 
+
+def migrar_uploads_existentes():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT id, avatar_url FROM usuarios WHERE avatar_url LIKE '/uploads/%'")
+    for row in cursor.fetchall():
+        nome_arquivo = row["avatar_url"].rsplit("/", 1)[-1]
+        origem = UPLOAD_DIR / nome_arquivo
+        destino = PUBLIC_UPLOAD_DIR / nome_arquivo
+        if origem.is_file() and not destino.exists():
+            shutil.move(str(origem), str(destino))
+
+    cursor.execute("SELECT valor FROM configuracoes WHERE chave = 'logo_url'")
+    logo = cursor.fetchone()
+    if logo and logo["valor"].startswith("/uploads/"):
+        nome_arquivo = logo["valor"].rsplit("/", 1)[-1]
+        origem = UPLOAD_DIR / nome_arquivo
+        destino = PUBLIC_UPLOAD_DIR / nome_arquivo
+        if origem.is_file() and not destino.exists():
+            shutil.move(str(origem), str(destino))
+
+    cursor.execute(
+        "SELECT id, foto_evidencia_url FROM concluidos WHERE foto_evidencia_url LIKE '/uploads/%'"
+    )
+    for row in cursor.fetchall():
+        nome_arquivo = row["foto_evidencia_url"].rsplit("/", 1)[-1]
+        origem = UPLOAD_DIR / nome_arquivo
+        destino = PRIVATE_EVIDENCE_DIR / nome_arquivo
+        if origem.is_file() and not destino.exists():
+            shutil.move(str(origem), str(destino))
+        cursor.execute(
+            "UPDATE concluidos SET foto_evidencia_url = ? WHERE id = ?",
+            (f"/evidencias/{nome_arquivo}", row["id"]),
+        )
+
+    conn.commit()
+    conn.close()
+
+
 inicializar_banco_se_necessario()
+migrar_uploads_existentes()
+
+
+@app.get("/health")
+def health_check():
+    conn = get_db_connection()
+    try:
+        conn.execute("SELECT 1").fetchone()
+    finally:
+        conn.close()
+    return {"status": "ok"}
 
 
 def faixas_do_periodo():
@@ -601,7 +659,10 @@ def obter_registro_gestor(
 # 1. LISTAR MISSÕES POR CATEGORIA (com_cliente / sem_cliente)
 # ----------------------------------------------------------------------
 @app.get("/missoes")
-def listar_missoes(categoria: Optional[str] = None, barbeiro_id: Optional[int] = None):
+def listar_missoes(
+    categoria: Optional[str] = None,
+    barbeiro_id: int = Depends(exigir_barbeiro),
+):
     conn = get_db_connection()
     cursor = conn.cursor()
     hoje = date.today().isoformat()
@@ -617,21 +678,22 @@ def listar_missoes(categoria: Optional[str] = None, barbeiro_id: Optional[int] =
     missoes = [dict(row) for row in cursor.fetchall()]
 
     for missao in missoes:
-        if barbeiro_id is not None:
-            cursor.execute(
-                """
-                SELECT COUNT(*) AS total
-                FROM concluidos
-                WHERE barbeiro_id = ?
-                  AND missao_id = ?
-                  AND data_referencia = ?
-                  AND status != 'recusado'
-                """,
-                (barbeiro_id, missao["id"], hoje),
-            )
-            missao["feitos_hoje"] = cursor.fetchone()["total"]
-        else:
-            missao["feitos_hoje"] = 0
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COUNT(CASE WHEN status = 'pendente' THEN 1 END) AS pendentes
+            FROM concluidos
+            WHERE barbeiro_id = ?
+              AND missao_id = ?
+              AND data_referencia = ?
+              AND status != 'recusado'
+            """,
+            (barbeiro_id, missao["id"], hoje),
+        )
+        contagem = cursor.fetchone()
+        missao["feitos_hoje"] = contagem["total"]
+        missao["pendentes_hoje"] = contagem["pendentes"]
 
     conn.close()
     return missoes
@@ -642,20 +704,40 @@ def listar_missoes(categoria: Optional[str] = None, barbeiro_id: Optional[int] =
 # ----------------------------------------------------------------------
 @app.post("/missoes/concluir")
 async def concluir_missao(
-    barbeiro_id: int = Form(...),
     missao_id: int = Form(...),
     observacao: Optional[str] = Form(None),
     foto: Optional[UploadFile] = File(None),
+    barbeiro_id: int = Depends(exigir_barbeiro),
 ):
     conn = get_db_connection()
     cursor = conn.cursor()
 
     # A. Verifica se a missão existe e pega o limite diário e pontos
-    cursor.execute("SELECT * FROM missoes WHERE id = ?", (missao_id,))
+    cursor.execute("SELECT * FROM missoes WHERE id = ? AND ativo = 1", (missao_id,))
     missao = cursor.fetchone()
     if not missao:
         conn.close()
-        raise HTTPException(status_code=404, detail="Missão não encontrada.")
+        raise HTTPException(status_code=404, detail="Missão ativa não encontrada.")
+
+    if missao["exige_evidencia"] and not foto:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Esta missão exige uma foto de evidência.")
+
+    conteudo_foto = None
+    extensao_foto = None
+    if foto:
+        tipo_arquivo = AVATAR_SIGNATURES.get(foto.content_type)
+        if not tipo_arquivo:
+            conn.close()
+            raise HTTPException(status_code=400, detail="Envie uma imagem JPEG ou PNG.")
+        conteudo_foto = await foto.read(AVATAR_MAX_BYTES + 1)
+        if len(conteudo_foto) > AVATAR_MAX_BYTES:
+            conn.close()
+            raise HTTPException(status_code=413, detail="A evidência deve ter no máximo 5 MB.")
+        extensao_foto, validar_assinatura = tipo_arquivo
+        if not validar_assinatura(conteudo_foto):
+            conn.close()
+            raise HTTPException(status_code=400, detail="O arquivo enviado não é uma imagem válida.")
 
     hoje = date.today().isoformat()
 
@@ -676,23 +758,19 @@ async def concluir_missao(
             detail=f"Limite diário desta missão ({missao['limite_diario']}x por dia) já foi atingido!",
         )
 
-    # C. Trata upload da imagem de evidência (se exigida)
     foto_url = None
-    if foto:
-        extensao = foto.filename.split(".")[-1]
-        nome_arquivo = f"b{barbeiro_id}_m{missao_id}_{os.urandom(4).hex()}.{extensao}"
-        caminho_arquivo = os.path.join(UPLOAD_DIR, nome_arquivo)
+    if conteudo_foto is not None and extensao_foto:
+        nome_arquivo = f"b{barbeiro_id}_m{missao_id}_{os.urandom(8).hex()}{extensao_foto}"
+        caminho_arquivo = PRIVATE_EVIDENCE_DIR / nome_arquivo
+        with open(caminho_arquivo, "wb") as arquivo:
+            arquivo.write(conteudo_foto)
+        foto_url = f"/evidencias/{nome_arquivo}"
 
-        with open(caminho_arquivo, "wb") as f:
-            f.write(await foto.read())
-
-        foto_url = f"/uploads/{nome_arquivo}"
-
-    # D. Insere o registro na tabela de concluídos
+    status = "pendente" if missao["exige_evidencia"] else "aprovado"
     cursor.execute(
         """
         INSERT INTO concluidos (barbeiro_id, missao_id, pontos_ganhos, foto_evidencia_url, observacao, status, data_referencia)
-        VALUES (?, ?, ?, ?, ?, 'aprovado', ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
             barbeiro_id,
@@ -700,6 +778,7 @@ async def concluir_missao(
             missao["pontos"],
             foto_url,
             observacao,
+            status,
             hoje,
         ),
     )
@@ -708,17 +787,64 @@ async def concluir_missao(
     conn.close()
 
     return {
-        "mensagem": "Missão concluída com sucesso!",
-        "pontos_ganhos": missao["pontos"],
+        "mensagem": (
+            "Evidência enviada para aprovação."
+            if status == "pendente"
+            else "Missão concluída com sucesso!"
+        ),
+        "pontos_ganhos": missao["pontos"] if status == "aprovado" else 0,
+        "status": status,
     }
 
 
 @app.get("/manifest.json")
 def manifest():
     return FileResponse(
-        os.path.join("frontend", "manifest.json"),
+        FRONTEND_DIR / "manifest.json",
         media_type="application/manifest+json",
     )
+
+
+@app.get("/evidencias/{nome_arquivo}")
+def obter_evidencia(nome_arquivo: str, request: Request):
+    if Path(nome_arquivo).name != nome_arquivo:
+        raise HTTPException(status_code=404, detail="Evidência não encontrada.")
+
+    admin_autenticado = validar_sessao_admin(request.cookies.get(ADMIN_SESSION_COOKIE))
+    barbeiro_id = validar_sessao_barbeiro(request.cookies.get(BARBER_SESSION_COOKIE))
+    if not admin_autenticado and barbeiro_id is None:
+        raise HTTPException(status_code=401, detail="Entre para consultar esta evidência.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if barbeiro_id is not None and not admin_autenticado:
+        cursor.execute(
+            "SELECT id FROM usuarios WHERE id = ? AND funcao = 'barbeiro' AND ativo = 1",
+            (barbeiro_id,),
+        )
+        if not cursor.fetchone():
+            conn.close()
+            raise HTTPException(status_code=401, detail="Conta de barbeiro inativa ou inexistente.")
+
+    cursor.execute(
+        """
+        SELECT barbeiro_id
+        FROM concluidos
+        WHERE foto_evidencia_url = ?
+        """,
+        (f"/evidencias/{nome_arquivo}",),
+    )
+    registro = cursor.fetchone()
+    conn.close()
+    if not registro:
+        raise HTTPException(status_code=404, detail="Evidência não encontrada.")
+    if not admin_autenticado and registro["barbeiro_id"] != barbeiro_id:
+        raise HTTPException(status_code=403, detail="Você não tem acesso a esta evidência.")
+
+    caminho = PRIVATE_EVIDENCE_DIR / nome_arquivo
+    if not caminho.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo de evidência não encontrado.")
+    return FileResponse(caminho, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/configuracao/logo")
@@ -749,7 +875,7 @@ async def atualizar_logo_barbearia(
         raise HTTPException(status_code=400, detail="O arquivo enviado não é uma imagem válida.")
 
     nome_arquivo = f"logo_{os.urandom(8).hex()}{extensao}"
-    caminho_arquivo = os.path.join(UPLOAD_DIR, nome_arquivo)
+    caminho_arquivo = PUBLIC_UPLOAD_DIR / nome_arquivo
     with open(caminho_arquivo, "wb") as arquivo:
         arquivo.write(conteudo)
 
@@ -869,11 +995,11 @@ def criar_campanha(dados: NovaCampanha, _: None = Depends(exigir_admin)):
 
 @app.get("/admin")
 def admin_page():
-    return FileResponse(os.path.join("frontend", "admin.html"))
+    return FileResponse(FRONTEND_DIR / "admin.html")
 
 
 @app.get("/usuarios")
-def listar_barbeiros():
+def listar_barbeiros(_: None = Depends(exigir_admin)):
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
@@ -918,7 +1044,7 @@ async def atualizar_avatar(
         raise HTTPException(status_code=404, detail="Barbeiro não encontrado.")
 
     nome_arquivo = f"barbeiro_{barbeiro_id}_{os.urandom(8).hex()}{extensao}"
-    caminho_arquivo = os.path.join(UPLOAD_DIR, nome_arquivo)
+    caminho_arquivo = PUBLIC_UPLOAD_DIR / nome_arquivo
     with open(caminho_arquivo, "wb") as arquivo:
         arquivo.write(conteudo)
 
@@ -1167,10 +1293,39 @@ def listar_concluidos(_: None = Depends(exigir_admin)):
         FROM concluidos c
         JOIN usuarios u ON u.id = c.barbeiro_id
         JOIN missoes m ON m.id = c.missao_id
-        ORDER BY c.criado_em DESC, c.id DESC
+        ORDER BY CASE WHEN c.status = 'pendente' THEN 0 ELSE 1 END, c.criado_em DESC, c.id DESC
         LIMIT 50
         """
     )
     registros = [dict(row) for row in cursor.fetchall()]
     conn.close()
     return registros
+
+
+@app.patch("/admin/concluidos/{conclusao_id}")
+def revisar_conclusao(
+    conclusao_id: int,
+    dados: RevisaoConclusao,
+    _: None = Depends(exigir_admin),
+):
+    if dados.status not in ("aprovado", "recusado"):
+        raise HTTPException(status_code=400, detail="A revisão deve aprovar ou recusar a missão.")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT status FROM concluidos WHERE id = ?", (conclusao_id,))
+    registro = cursor.fetchone()
+    if not registro:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Conclusão não encontrada.")
+    if registro["status"] != "pendente":
+        conn.close()
+        raise HTTPException(status_code=409, detail="Esta conclusão já foi revisada.")
+
+    cursor.execute(
+        "UPDATE concluidos SET status = ? WHERE id = ? AND status = 'pendente'",
+        (dados.status, conclusao_id),
+    )
+    conn.commit()
+    conn.close()
+    return {"mensagem": "Revisão salva com sucesso.", "status": dados.status}
