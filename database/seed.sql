@@ -1,9 +1,10 @@
 -- Senhas iniciais temporárias: o gestor deve definir uma senha no painel antes do primeiro login.
-INSERT OR IGNORE INTO usuarios (nome, email, senha_hash, funcao, avatar_url) VALUES
+INSERT INTO usuarios (nome, email, senha_hash, funcao, avatar_url) VALUES
 ('Gestor Barbearia', 'gestor@barbearia.com', 'hash_temporario_admin', 'admin', NULL),
 ('Lucas Barber', 'lucas@barbearia.com', 'hash_temporario_1', 'barbeiro', NULL),
 ('Rafael Navalha', 'rafael@barbearia.com', 'hash_temporario_2', 'barbeiro', NULL),
-('Diego Fade', 'diego@barbearia.com', 'hash_temporario_3', 'barbeiro', NULL);
+('Diego Fade', 'diego@barbearia.com', 'hash_temporario_3', 'barbeiro', NULL)
+ON CONFLICT (email) DO NOTHING;
 
 -- Missões: SEM CLIENTE (cadeira vazia)
 INSERT INTO missoes (titulo, descricao, pontos, categoria, limite_diario, exige_evidencia) VALUES

@@ -68,10 +68,6 @@
         <h2 class="font-bold text-sm text-amber-400">Dashboard da equipe</h2>
         <p class="text-xs text-slate-400">Selecione um barbeiro para ver os atendimentos, produtos e serviços extras da semana e do mês.</p>
       </div>
-      <div>
-        <label for="barbeiroDashboardSelect" class="block text-xs text-slate-400 mb-1">Barbeiro</label>
-        <select id="barbeiroDashboardSelect" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
-      </div>
       <form id="formRegistroGestor" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2 items-end">
         <div>
           <label for="barbeiroRegistroSelect" class="block text-xs text-slate-400 mb-1">Barbeiro</label>
@@ -389,8 +385,8 @@
     document.getElementById("campanhaInicio").value = dataLocalISO();
     document.getElementById("campanhaFim").value = dataLocalISO();
     document.getElementById("barbeiroRegistroSelect").addEventListener("change", carregarRegistroGestor);
+    document.getElementById("barbeiroRegistroSelect").addEventListener("change", carregarDashboardGestor);
     document.getElementById("dataRegistroGestor").addEventListener("change", carregarRegistroGestor);
-    document.getElementById("barbeiroDashboardSelect").addEventListener("change", carregarDashboardGestor);
 
     async function carregarRegistroGestor() {
       const barbeiroId = document.getElementById("barbeiroRegistroSelect").value;
@@ -472,25 +468,23 @@
 
     async function carregarDashboardGestor() {
       const container = document.getElementById("dashboardGestor");
-      const select = document.getElementById("barbeiroDashboardSelect");
-      const barbeiroSelecionado = select.value;
+      const barbeiroSelecionado = document.getElementById("barbeiroRegistroSelect").value;
       try {
         const res = await fetch(`${API_URL}/admin/dashboard`);
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Não foi possível carregar o dashboard.");
 
-        select.innerHTML = data.barbeiros
-          .map((barbeiro) => `<option value="${barbeiro.id}">${escaparHtml(barbeiro.nome)}</option>`)
-          .join("");
         if (!data.barbeiros.length) {
           container.innerHTML = `<p class="text-xs text-slate-400">Nenhum barbeiro ativo.</p>`;
           return;
         }
-        select.value = data.barbeiros.some((barbeiro) => String(barbeiro.id) === barbeiroSelecionado)
+        const barbeiroAtualId = data.barbeiros.some(
+          (barbeiro) => String(barbeiro.id) === barbeiroSelecionado
+        )
           ? barbeiroSelecionado
           : String(data.barbeiros[0].id);
         const barbeiroAtual = data.barbeiros.find(
-          (barbeiro) => String(barbeiro.id) === select.value
+          (barbeiro) => String(barbeiro.id) === barbeiroAtualId
         );
 
         const resumo = (metricas) => `
@@ -828,6 +822,7 @@
           return;
         }
         carregarRegistroGestor();
+        carregarDashboardGestor();
 
         container.innerHTML = barbeiros
           .map(

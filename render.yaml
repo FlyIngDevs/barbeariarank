@@ -18,6 +18,8 @@ services:
         generateValue: true
       - key: DATABASE_PATH
         value: /var/data/barbearia.db
+      - key: DATABASE_URL
+        sync: false
       - key: UPLOAD_DIR
         value: /var/data/uploads
       - key: COOKIE_SECURE

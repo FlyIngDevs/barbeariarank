@@ -5,9 +5,10 @@ import hmac
 import secrets
 import shutil
 import time
+from urllib.parse import quote
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -20,10 +21,15 @@ ADMIN_SESSION_COOKIE = "barbearia_admin"
 BARBER_SESSION_COOKIE = "barbearia_barbeiro"
 ADMIN_SESSION_DURATION = 8 * 60 * 60
 BASE_DIR = Path(__file__).resolve().parent
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = Path(os.getenv("DATABASE_PATH") or BASE_DIR / "database" / "barbearia.db")
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or BASE_DIR / "uploads")
 PUBLIC_UPLOAD_DIR = UPLOAD_DIR / "public"
 PRIVATE_EVIDENCE_DIR = UPLOAD_DIR / "evidence"
+S3_BUCKET = os.getenv("S3_BUCKET", "").strip()
+S3_REGION = os.getenv("S3_REGION") or os.getenv("AWS_REGION", "us-east-1")
+S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL") or None
+S3_PUBLIC_BASE_URL = os.getenv("S3_PUBLIC_BASE_URL", "").rstrip("/")
 FRONTEND_DIR = BASE_DIR / "frontend"
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").strip().lower() in ("1", "true", "yes")
 if os.name != "nt" and os.getenv("TZ"):
@@ -38,21 +44,109 @@ AVATAR_SIGNATURES = {
     ),
 }
 
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
+
+DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
+    (psycopg.IntegrityError,) if psycopg is not None else ()
+)
+
 PUBLIC_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 PRIVATE_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(PUBLIC_UPLOAD_DIR)), name="uploads")
+
+
+class PostgresCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def execute(self, query, parameters=()):
+        self._cursor.execute(query.replace("?", "%s"), parameters)
+        return self
+
+    def __getattr__(self, name):
+        return getattr(self._cursor, name)
+
+
+class PostgresConnection:
+    def __init__(self, connection):
+        self._connection = connection
+
+    def cursor(self):
+        return PostgresCursor(self._connection.cursor())
+
+    def execute(self, query, parameters=()):
+        return self.cursor().execute(query, parameters)
+
+    def execute_script(self, script):
+        for statement in script.split(";"):
+            if statement.strip():
+                self.execute(statement)
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+
+def get_s3_client():
+    try:
+        import boto3
+    except ImportError as exc:
+        raise RuntimeError("Instale boto3 para habilitar o armazenamento S3.") from exc
+    return boto3.client(
+        "s3",
+        region_name=S3_REGION,
+        endpoint_url=S3_ENDPOINT_URL,
+    )
+
+
+def salvar_imagem(nome_arquivo: str, conteudo: bytes, content_type: str, privada=False) -> str:
+    if S3_BUCKET:
+        pasta = "evidence" if privada else "public"
+        chave = f"{pasta}/{nome_arquivo}"
+        get_s3_client().put_object(
+            Bucket=S3_BUCKET,
+            Key=chave,
+            Body=conteudo,
+            ContentType=content_type,
+        )
+        if privada:
+            return f"/evidencias/{nome_arquivo}"
+        if S3_PUBLIC_BASE_URL:
+            base_url = S3_PUBLIC_BASE_URL
+        elif S3_ENDPOINT_URL:
+            base_url = f"{S3_ENDPOINT_URL.rstrip('/')}/{S3_BUCKET}"
+        else:
+            base_url = f"https://{S3_BUCKET}.s3.{S3_REGION}.amazonaws.com"
+        return f"{base_url}/{quote(chave, safe='/')}"
+
+    pasta = PRIVATE_EVIDENCE_DIR if privada else PUBLIC_UPLOAD_DIR
+    with open(pasta / nome_arquivo, "wb") as arquivo:
+        arquivo.write(conteudo)
+    return f"/evidencias/{nome_arquivo}" if privada else f"/uploads/{nome_arquivo}"
 
 @app.get("/")
 def home():
     return FileResponse(FRONTEND_DIR / "index.html")
 
 def get_db_connection():
+    if DATABASE_URL:
+        if psycopg is None:
+            raise RuntimeError("Instale psycopg[binary] para conectar ao PostgreSQL.")
+        return PostgresConnection(psycopg.connect(DATABASE_URL, row_factory=dict_row))
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA synchronous = FULL")
     return conn
+
+
+def valor_data_banco(valor: date) -> Union[date, str]:
+    return valor if DATABASE_URL else valor.isoformat()
 
 
 # =====================================================================
@@ -357,14 +451,31 @@ def pagina_barbeiro():
 
 
 def inicializar_banco_se_necessario():
+    schema_file = BASE_DIR / "database" / (
+        "schema_postgres.sql" if DATABASE_URL else "schema.sql"
+    )
+    seed_file = BASE_DIR / "database" / "seed.sql"
+    if DATABASE_URL:
+        conn = get_db_connection()
+        banco_novo = conn.execute(
+            "SELECT to_regclass('public.usuarios') AS tabela"
+        ).fetchone()["tabela"] is None
+        with open(schema_file, "r", encoding="utf-8") as f:
+            conn.execute_script(f.read())
+        if banco_novo and seed_file.exists():
+            with open(seed_file, "r", encoding="utf-8") as f:
+                conn.execute_script(f.read())
+        conn.commit()
+        conn.close()
+        return
+
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     banco_novo = not os.path.exists(DB_PATH)
     conn = sqlite3.connect(DB_PATH)
     conn.execute("PRAGMA foreign_keys = ON")
-    with open(BASE_DIR / "database" / "schema.sql", "r", encoding="utf-8") as f:
+    with open(schema_file, "r", encoding="utf-8") as f:
         conn.executescript(f.read())
     if banco_novo:
-        seed_file = BASE_DIR / "database" / "seed.sql"
         if os.path.exists(seed_file):
             with open(seed_file, "r", encoding="utf-8") as f:
                 conn.executescript(f.read())
@@ -375,6 +486,8 @@ def inicializar_banco_se_necessario():
 
 
 def migrar_uploads_existentes():
+    if S3_BUCKET:
+        return
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -447,7 +560,7 @@ def obter_metricas_diarias(cursor, barbeiro_id: int, inicio: date, fim: date):
         FROM registros_diarios
         WHERE barbeiro_id = ? AND data_referencia BETWEEN ? AND ?
         """,
-        (barbeiro_id, inicio.isoformat(), fim.isoformat()),
+        (barbeiro_id, valor_data_banco(inicio), valor_data_banco(fim)),
     )
     return dict(cursor.fetchone())
 
@@ -469,7 +582,7 @@ def salvar_metricas_diarias(cursor, barbeiro_id: int, dados: RegistroDiario):
         """,
         (
             barbeiro_id,
-            dados.data_referencia.isoformat(),
+            valor_data_banco(dados.data_referencia),
             dados.clientes_atendidos,
             dados.produtos_vendidos,
             dados.servicos_extras,
@@ -484,7 +597,7 @@ def obter_registro_diario(cursor, barbeiro_id: int, data_referencia: date):
         FROM registros_diarios
         WHERE barbeiro_id = ? AND data_referencia = ?
         """,
-        (barbeiro_id, data_referencia.isoformat()),
+        (barbeiro_id, valor_data_banco(data_referencia)),
     )
     registro = cursor.fetchone()
     if registro:
@@ -517,7 +630,7 @@ def dashboard_barbeiro(barbeiro_id: int = Depends(exigir_barbeiro)):
         FROM registros_diarios
         WHERE barbeiro_id = ? AND data_referencia = ?
         """,
-        (barbeiro_id, date.today().isoformat()),
+        (barbeiro_id, valor_data_banco(date.today())),
     )
     registro_hoje = cursor.fetchone()
     conn.close()
@@ -665,7 +778,7 @@ def listar_missoes(
 ):
     conn = get_db_connection()
     cursor = conn.cursor()
-    hoje = date.today().isoformat()
+    hoje = valor_data_banco(date.today())
 
     query = "SELECT * FROM missoes WHERE ativo = 1"
     params = []
@@ -739,7 +852,7 @@ async def concluir_missao(
             conn.close()
             raise HTTPException(status_code=400, detail="O arquivo enviado não é uma imagem válida.")
 
-    hoje = date.today().isoformat()
+    hoje = valor_data_banco(date.today())
 
     # B. Checa quantas vezes o barbeiro já fez essa missão hoje
     cursor.execute(
@@ -761,10 +874,12 @@ async def concluir_missao(
     foto_url = None
     if conteudo_foto is not None and extensao_foto:
         nome_arquivo = f"b{barbeiro_id}_m{missao_id}_{os.urandom(8).hex()}{extensao_foto}"
-        caminho_arquivo = PRIVATE_EVIDENCE_DIR / nome_arquivo
-        with open(caminho_arquivo, "wb") as arquivo:
-            arquivo.write(conteudo_foto)
-        foto_url = f"/evidencias/{nome_arquivo}"
+        foto_url = salvar_imagem(
+            nome_arquivo,
+            conteudo_foto,
+            foto.content_type or "application/octet-stream",
+            privada=True,
+        )
 
     status = "pendente" if missao["exige_evidencia"] else "aprovado"
     cursor.execute(
@@ -841,6 +956,17 @@ def obter_evidencia(nome_arquivo: str, request: Request):
     if not admin_autenticado and registro["barbeiro_id"] != barbeiro_id:
         raise HTTPException(status_code=403, detail="Você não tem acesso a esta evidência.")
 
+    if S3_BUCKET:
+        caminho_local = PRIVATE_EVIDENCE_DIR / nome_arquivo
+        if caminho_local.is_file():
+            return FileResponse(caminho_local, headers={"Cache-Control": "private, no-store"})
+        objeto = get_s3_client().get_object(Bucket=S3_BUCKET, Key=f"evidence/{nome_arquivo}")
+        return Response(
+            content=objeto["Body"].read(),
+            media_type=objeto.get("ContentType", "application/octet-stream"),
+            headers={"Cache-Control": "private, no-store"},
+        )
+
     caminho = PRIVATE_EVIDENCE_DIR / nome_arquivo
     if not caminho.is_file():
         raise HTTPException(status_code=404, detail="Arquivo de evidência não encontrado.")
@@ -875,11 +1001,11 @@ async def atualizar_logo_barbearia(
         raise HTTPException(status_code=400, detail="O arquivo enviado não é uma imagem válida.")
 
     nome_arquivo = f"logo_{os.urandom(8).hex()}{extensao}"
-    caminho_arquivo = PUBLIC_UPLOAD_DIR / nome_arquivo
-    with open(caminho_arquivo, "wb") as arquivo:
-        arquivo.write(conteudo)
-
-    logo_url = f"/uploads/{nome_arquivo}"
+    logo_url = salvar_imagem(
+        nome_arquivo,
+        conteudo,
+        logo.content_type or "application/octet-stream",
+    )
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
@@ -983,11 +1109,12 @@ def criar_campanha(dados: NovaCampanha, _: None = Depends(exigir_admin)):
 
     conn = get_db_connection()
     cursor = conn.cursor()
+    returning_id = " RETURNING id" if DATABASE_URL else ""
     cursor.execute(
-        "INSERT INTO campanhas (nome, data_inicio, data_fim) VALUES (?, ?, ?)",
-        (nome, dados.data_inicio.isoformat(), dados.data_fim.isoformat()),
+        f"INSERT INTO campanhas (nome, data_inicio, data_fim) VALUES (?, ?, ?){returning_id}",
+        (nome, valor_data_banco(dados.data_inicio), valor_data_banco(dados.data_fim)),
     )
-    campanha_id = cursor.lastrowid
+    campanha_id = cursor.fetchone()["id"] if DATABASE_URL else cursor.lastrowid
     conn.commit()
     conn.close()
     return {"mensagem": "Campanha criada. O ranking inicia zerado nesse período.", "id": campanha_id}
@@ -1044,11 +1171,11 @@ async def atualizar_avatar(
         raise HTTPException(status_code=404, detail="Barbeiro não encontrado.")
 
     nome_arquivo = f"barbeiro_{barbeiro_id}_{os.urandom(8).hex()}{extensao}"
-    caminho_arquivo = PUBLIC_UPLOAD_DIR / nome_arquivo
-    with open(caminho_arquivo, "wb") as arquivo:
-        arquivo.write(conteudo)
-
-    avatar_url = f"/uploads/{nome_arquivo}"
+    avatar_url = salvar_imagem(
+        nome_arquivo,
+        conteudo,
+        foto.content_type or "application/octet-stream",
+    )
     cursor.execute(
         "UPDATE usuarios SET avatar_url = ? WHERE id = ?",
         (avatar_url, barbeiro_id),
@@ -1070,16 +1197,18 @@ def cadastrar_barbeiro(dados: NovoBarbeiro, _: None = Depends(exigir_admin)):
     cursor = conn.cursor()
 
     try:
+        returning_id = " RETURNING id" if DATABASE_URL else ""
         cursor.execute(
-            """
+            f"""
             INSERT INTO usuarios (nome, email, senha_hash, funcao, ativo)
             VALUES (?, ?, ?, 'barbeiro', 1)
+            {returning_id}
             """,
             (nome, email, senha_hash),
         )
+        novo_id = cursor.fetchone()["id"] if DATABASE_URL else cursor.lastrowid
         conn.commit()
-        novo_id = cursor.lastrowid
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERRORS:
         conn.close()
         raise HTTPException(status_code=400, detail="Já existe um usuário com este e-mail.")
 
@@ -1141,7 +1270,7 @@ def atualizar_barbeiro(
             conn.close()
             raise HTTPException(status_code=404, detail="Barbeiro ativo não encontrado.")
         conn.commit()
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERRORS:
         conn.close()
         raise HTTPException(status_code=400, detail="Já existe um usuário com este e-mail.")
 
@@ -1175,10 +1304,12 @@ def criar_missao(dados: NovaMissao, _: None = Depends(exigir_admin)):
 
     conn = get_db_connection()
     cursor = conn.cursor()
+    returning_id = " RETURNING id" if DATABASE_URL else ""
     cursor.execute(
-        """
+        f"""
         INSERT INTO missoes (titulo, descricao, pontos, categoria, limite_diario, exige_evidencia, ativo)
         VALUES (?, ?, ?, ?, ?, ?, 1)
+        {returning_id}
         """,
         (
             dados.titulo.strip(),
@@ -1190,7 +1321,7 @@ def criar_missao(dados: NovaMissao, _: None = Depends(exigir_admin)):
         ),
     )
     conn.commit()
-    nova_id = cursor.lastrowid
+    nova_id = cursor.fetchone()["id"] if DATABASE_URL else cursor.lastrowid
     conn.close()
     return {"mensagem": "Missão criada com sucesso!", "id": nova_id}
 
