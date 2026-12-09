@@ -491,7 +491,10 @@ def migrar_uploads_existentes():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id, avatar_url FROM usuarios WHERE avatar_url LIKE '/uploads/%'")
+    cursor.execute(
+        "SELECT id, avatar_url FROM usuarios WHERE avatar_url LIKE ?",
+        ("/uploads/%",),
+    )
     for row in cursor.fetchall():
         nome_arquivo = row["avatar_url"].rsplit("/", 1)[-1]
         origem = UPLOAD_DIR / nome_arquivo
@@ -509,7 +512,8 @@ def migrar_uploads_existentes():
             shutil.move(str(origem), str(destino))
 
     cursor.execute(
-        "SELECT id, foto_evidencia_url FROM concluidos WHERE foto_evidencia_url LIKE '/uploads/%'"
+        "SELECT id, foto_evidencia_url FROM concluidos WHERE foto_evidencia_url LIKE ?",
+        ("/uploads/%",),
     )
     for row in cursor.fetchall():
         nome_arquivo = row["foto_evidencia_url"].rsplit("/", 1)[-1]
